@@ -84,11 +84,8 @@ if [ ! -f $REFA ]; then
 	exit 1
 fi
 wkdir=$SCRATCH/GLNexusJointCalls/$name 
-#wkdir=/mnt/junk/GLNexusJointCalls/$name 
 
 mkdir -p $wkdir
-#mkdir -p $wkdir/PrimaryCall
-#mkdir -p $wkdir/SplitMultiallelics
 
 if [ ! -f $wkdir/$name.bcf.done ]; then
 	scontrol update jobid=${SLURM_JOB_ID} name=${name}_GLNexus
