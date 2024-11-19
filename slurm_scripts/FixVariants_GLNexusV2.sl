@@ -34,11 +34,10 @@ Optional
 -t             Recalculate AF after other fixes and add tags: AN,AC,AC_Hom,AC_Het,AC_Hemi,TYPE,FORMAT/VAF
 -x             Calculate further tags: numhomalt, numhet, numhemi, numhomalt_XX, numhomalt_XY, numhet_XX, numhet_XY, numhemi_XX,numhemi_XY
 -b             Regions - useful to quickly see how the script manages problem variants by restricting to a small region
--w             Full path for working directory. If not specified the directory for the output file will be used.
 -k             Config - some of the options can be specified in a config file - specify the full path here.
 " 1>&2)
 }
-while getopts ":s:i:p:o:r:muvtxd:g:b:k:w:h" OPTION; do 
+while getopts ":s:i:p:o:r:muvtxd:g:b:k:h" OPTION; do 
 	case $OPTION in 
 		i)
 			if [ ! -e ${OPTARG} ]; then
@@ -48,7 +47,6 @@ while getopts ":s:i:p:o:r:muvtxd:g:b:k:w:h" OPTION; do
 				exit 1
 			else
 				INPUT=${OPTARG}
-				NAME=$(basename ${OPTARG} .bcf)
 			fi
 			;;
 		p)
@@ -115,9 +113,6 @@ while getopts ":s:i:p:o:r:muvtxd:g:b:k:w:h" OPTION; do
 		x)
 			EXTAGS="yes"
 			;;
-		w)
-			WKDIR=${OPTARG}
-			;;
 		h)
 			usage
 			exit 1
@@ -136,6 +131,7 @@ if [ -z ${INPUT} ]; then
 	echo "Input file not specified"
 	exit 1
 fi
+NAME=$(basename ${INPUT} .bcf)
 if [ -z ${OUTPUT} ]; then
         echo "Output file not specified"
         exit 1
@@ -150,16 +146,14 @@ if [ -z ${REFA} ]; then
         echo "Reference file not specified"
         exit 1
 fi
-if [ -z ${WKDIR} ]; then
-	WKDIR=$(dirname ${OUTPUT})
-fi
+WKDIR=$(dirname ${OUTPUT})
 
 set -o pipefail
 
 mkdir -p ${WKDIR}
 
 module purge
-module load BCFtools/1.20-GCC-12.2.0
+module load ${bcftools}
 
 #if MINGQ or MINDP have not been set, set them to 0
 if [ -z $MINGQ ]; then
@@ -173,7 +167,7 @@ fi
 ## split next so that called alleles can only be 0 or 1 - simplifies later fixes if all lines "biallelic" 
 # split the multiallelic variants, where there are overlaps use 0 instead of missing - to improve the accuracy of AC,AF,AN calculations
 # need to split in the same command as norm alone (which will only left-align) otherwise you get some illegal variant descriptions
-TMP_OUTPUT=${WKDIR}/$(basename ${INPUT} .bcf)_Norm.bcf
+TMP_OUTPUT=${WKDIR}/${NAME}_Norm.bcf
 if [ ! -f ${TMP_OUTPUT}.done ]; then
 	scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_SPLIT
 	CMD="$(which bcftools) norm -m - --multi-overlaps 0 ${REGIONS} --fasta-ref ${REFA} --threads 4 ${INPUT} -Ou -o ${TMP_OUTPUT}" 
@@ -186,7 +180,7 @@ INPUT=${TMP_OUTPUT}
 # see https://github.com/dnanexus-rnd/GLnexus/wiki/Reading-GLnexus-pVCFs for discussion of how GLNexus represents overlapping variants
 #MONOALLELICS - make the "missing" calls 0 (officially reference but here to signify that another allele exists at this position for counting accurately)
 if [[ ${FIXMONOALLELICS} == "yes" ]]; then
-	TMP_OUTPUT=${WKDIR}/$(basename ${INPUT} .bcf)_FM.bcf
+	TMP_OUTPUT=${WKDIR}/${NAME}_FM.bcf
 	if [ ! -f ${TMP_OUTPUT}.done ]; then
 		scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_MONO
 		CMD="$(which bcftools) +setGT --threads 4 ${INPUT} -- -t q -n 0 -i 'FMT/GT=\"./.\" & FMT/GQ >= $MINGQ & FMT/DP >= $MINDP & FMT/RNC=\"11\"' | $(which bcftools) +setGT --threads 4 -o ${TMP_OUTPUT} -Ou -- -t q -n c:'1/0' -i '(FMT/GT=\"./1\" & FMT/RNC=\"1.\") | (FMT/GT=\"1/.\" & FMT/RNC=\".1\" ) & FMT/GQ >= $MINGQ & FMT/DP >= $MINDP'"
@@ -199,7 +193,7 @@ fi
 
 #unrepresented overlapping deletions (FMT/RNC -) - make the "missing" calls 0 (officially reference but here to signify that another allele exists at this position for counting accurately)
 if [[ ${FIXUOD} == "yes" ]]; then
-	TMP_OUTPUT=${WKDIR}/$(basename ${INPUT} .bcf)_OL.bcf
+	TMP_OUTPUT=${WKDIR}/${NAME}_OL.bcf
 	if [ ! -f ${TMP_OUTPUT}.done ]; then
 		scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_OVERLAPS
 		CMD="$(which bcftools) +setGT --threads 4 ${INPUT} -- -t q -n 0 -i 'FMT/GT=\"./.\" & FMT/RNC=\"--\"' | $(which bcftools) +setGT --threads 4 -- -t q -n c:'0/1' -i '(FMT/GT=\"./1\" & FMT/RNC=\"-.\") | (FMT/GT=\"1/.\" & FMT/RNC=\".-\")' | $(which bcftools) +setGT --threads 4 -o ${TMP_OUTPUT} -Ou -- -t q -n c:'0/0' -i '(FMT/GT=\"./0\" & FMT/RNC=\"-.\") | (FMT/GT=\"O/.\" & FMT/RNC=\".-\")'"
@@ -214,7 +208,7 @@ fi
 # - ?GQ ?DP - OO and O. entries always seem to have a missing "." FMT/GQ entry, but do have a FMT/DP entry (heterozygote missing have one AD entry for the non-missing allele).
 # it seems heterozygotes are all GT=./1 RNC=O. but have included 1/. genotypes just in case. Represent as GT 0/1 when fixed (rather than 1/0)
 if [[ ${FIXOV} == "yes" ]]; then
-	TMP_OUTPUT=${WKDIR}/$(basename ${INPUT} .bcf)_OD.bcf
+	TMP_OUTPUT=${WKDIR}/${NAME}_OD.bcf
 	if [ ! -f ${TMP_OUTPUT}.done ]; then
 		scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_OVERLAPS
 		CMD="$(which bcftools) +setGT --threads 4 ${INPUT} -- -t q -n 0 -i 'FMT/GT=\"./.\" & FMT/RNC=\"OO\"' | $(which bcftools) +setGT --threads 4 -- -t q -n c:'0/1' -i '(FMT/GT=\"./1\" & FMT/RNC=\"O.\") | (FMT/GT=\"1/.\" & FMT/RNC=\".O\")' | $(which bcftools) +setGT --threads 4 -o ${TMP_OUTPUT} -Ou -- -t q -n c:'0/0' -i '(FMT/GT=\"./0\" & FMT/RNC=\"O.\") | (FMT/GT=\"0/.\" & FMT/RNC=\".O\")'"
@@ -232,7 +226,7 @@ fi
 # The haploid_contigs option in Deepvariant does not actually produce hemizygous genotypes, but rather forces homozygosity in the specified regions and sex for any heterozygous calls in those regions - presumably using the genotype likelihoods to determine the best allele to make homozygous
 # The haploid_contigs DeepVariant option is still desirable because the following bcftools fixploidy plugin doesn't make a sensible choice about which allele to make hemizygous in the next step - it simply chooses the first one in the genotype, which will almost always be the ref allele in an erroneous heterozygote call.
 if [ ! -z ${SAMPLE_FILE} ]; then
-	TMP_OUTPUT=${WKDIR}/$(basename ${INPUT} .bcf)_FP.bcf
+	TMP_OUTPUT=${WKDIR}/${NAME}_FP.bcf
 	if [ ! -f ${TMP_OUTPUT}.done ]; then
 		scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_PLOIDY
 		CMD="$(which bcftools) +fixploidy --threads 4 ${INPUT} -o ${TMP_OUTPUT} -Ou -- -s ${SAMPLE_FILE} -d 2 -t GT -p ${PLOIDY_FILE}"
@@ -247,7 +241,7 @@ fi
 # do some quality filtering on GQ and DP if you wish - for any individual mark the genotype as missing if below threshold
 # Note this will filter called/fixed genotypes for MONOALLELIC variants (which have GQ and DP entries) and "unrepresented overlapping deletions (RNC -), which have DP and GQ entries, but only depth for "Overlapping variants (RNC O), which have DP entries but missing "." GQ entries. 
 if [[ $MINGQ -gt 0 ]] || [[ $MINDP -gt 0 ]]; then 
-	TMP_OUTPUT=${WKDIR}/$(basename ${INPUT} .bcf)_FL.bcf
+	TMP_OUTPUT=${WKDIR}/${NAME}_FL.bcf
 	if [ ! -f ${TMP_OUTPUT}.done ]; then
 		scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_FILTER
 		CMD="$(which bcftools) +setGT --threads 4 ${INPUT} -o ${TMP_OUTPUT} -Ou -- -t q -n . -i 'FMT/DP < $MINDP | FMT/GQ < $MINGQ'"
@@ -260,7 +254,7 @@ fi
 
 # Fix tags - recalculate AF after any modifications above, and also enter these other tags
 if [[ ${RECAL} == "yes" ]]; then 
-	TMP_OUTPUT=${WKDIR}/$(basename ${INPUT} .bcf)_Ftags.bcf
+	TMP_OUTPUT=${WKDIR}/${NAME}_Ftags.bcf
 	if [ ! -f ${TMP_OUTPUT}.done ]; then
 		scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_TAGS
 		CMD="$(which bcftools) +fill-tags ${INPUT} -Oz -o ${TMP_OUTPUT} -- -S ${SAMPLE_FILE} -t AF,AN,AC,AC_Hom,AC_Het,AC_Hemi,TYPE,FORMAT/VAF"
@@ -273,7 +267,7 @@ if [[ ${RECAL} == "yes" ]]; then
 	# Calculate some further useful tags numhomalt, numhet, numhemi, numhomalt_XX, numhomalt_XY, numhet_XX, numhet_XY, numhemi_XX,numhemi_XY
 	# final step so final output as gz compressed vcf, with tbi index
 	if [[ ${EXTAGS} == "yes" ]]; then 
-		TMP_OUTPUT=${WKDIR}/$(basename ${INPUT} .bcf)_Xtags.bcf
+		TMP_OUTPUT=${WKDIR}/${NAME}_Xtags.bcf
 		if [ ! -f ${OUTPUT}.done ]; then
 			scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_TAGS2
 			CMD="$(which bcftools) +fill-tags  ${INPUT}  --write-index=tbi -Oz -o ${OUTPUT} -- -t 'numhomalt=AC_Hom/2','numhomalt_XX=AC_Hom_XX/2','numhomalt_XY=AC_Hom_XY/2','numhet=AC_Het','numhet_XX=AC_Het_XX','numhet_XY=AC_Het_XY','numhemi=AC_Hemi','numhemi_XX=AC_Hemi_XX','numhemi_XY=AC_Hemi_XY'"
@@ -285,7 +279,6 @@ if [[ ${RECAL} == "yes" ]]; then
 		fi
 	fi
 fi
-mkdir -p $(dirname ${OUTPUT})
 mv ${TMP_OUTPUT} ${OUTPUT}
 mv ${TMP_OUTPUT}.tbi ${OUTPUT}.tbi
 exit 0
