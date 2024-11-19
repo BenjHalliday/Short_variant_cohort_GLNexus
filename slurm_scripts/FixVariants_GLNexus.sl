@@ -7,7 +7,7 @@
 #SBATCH --output slurm/FixVariants_%j.out
 
 function usage () {
-(echo -e "\
+echo -e "\
 
 This script is designed to take the .bcf output from GLNexus for a cohort of samples and do the following:
 Left-align and split multiallelic variants.
@@ -35,7 +35,7 @@ Optional
 -x             Calculate further tags: numhomalt, numhet, numhemi, numhomalt_XX, numhomalt_XY, numhet_XX, numhet_XY, numhemi_XX,numhemi_XY
 -b             Regions - useful to quickly see how the script manages problem variants by restricting to a small region
 -k             Config - some of the options can be specified in a config file - specify the full path here.
-" 1>&2)
+"
 }
 while getopts ":s:i:p:o:r:muvtxd:g:b:k:h" OPTION; do 
 	case $OPTION in 
@@ -124,6 +124,11 @@ while getopts ":s:i:p:o:r:muvtxd:g:b:k:h" OPTION; do
 			;;
 	esac
 done
+# get the module names and versions from a module_specifications file
+# if in same directory as the pipeline script then look for that first, otherwise can export from the pipeline script (that probably sources a config file)
+if [ -f $EXEDIR/module_specifications.sh ]; then
+	source $EXEDIR/module_specifications.sh
+fi
 if [ ! -z ${CONFIG_FILE} ]; then
 	source ${CONFIG_FILE}
 fi

@@ -20,7 +20,7 @@ usage: $0 options:
 -h             Print help/usage information.
 Required:
 -i [FILE]      Input list of gvcf files.
--o [DIRN]      Name for output file (full path. .bcf) for completed call. 
+-o [DIRN]      Name for output file (full path, .bcf) for completed call. 
 -b [FILE]      Bed file to restrict regions called eg whole chromosomes. If not provided
                the default file will be used:
                $bedfile
