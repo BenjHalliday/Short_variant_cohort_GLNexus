@@ -1,2 +1,2 @@
-export glnexus="glnexus/1.4.1"
-export bcftools="bcftools/1.21"
+export glnexus="GLNexus/1.4.1"
+export bcftools="BCFtools/1.20-GCC-12.2.0"
