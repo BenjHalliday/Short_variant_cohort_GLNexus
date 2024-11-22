@@ -159,7 +159,6 @@ mkdir -p ${WKDIR}
 
 module purge
 module load ${bcftools}
-
 #if MINGQ or MINDP have not been set, set them to 0
 if [ -z $MINGQ ]; then
 	MINGQ=0

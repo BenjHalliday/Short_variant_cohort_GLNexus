@@ -38,10 +38,6 @@ while getopts "i:b:r:o:h" OPTION; do
             export gvcflist=${OPTARG}
             (printf "%-22s%s\n" "gvcf file" $OPTARG 1>&2)
             ;;
-        n)
-            export name=${OPTARG} # name for this joint call eg 2022_12_25_Variome_DeepVariant_GLNexus
-            (printf "%-22s%s\n" "Name" $OPTARG 1>&2)
-            ;;
         b)
             if [ ! -e ${OPTARG} ]; then # a bedfile containing regions to restrict the variant call (optional - default is /resource/bundles/hg38/GCA_000001405.15_GRCh38/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.bed)
                 (echo "FAIL: Bed file $OPTARG does not exist!" 1>&2)
@@ -115,7 +111,7 @@ if [ ! -f ${output}.csi.done ]; then
 	touch ${output}.csi.done
 fi
 if [ ! -f $(dirname ${output})/$(basename ${output} .bcf)_ID.list.done ]; then
-	scontrol update jobid=${SLURM_JOB_ID} name=${name}_IDList
+	scontrol update jobid=${SLURM_JOB_ID} name=$(basename ${output} .bcf)_IDList
 	module purge
 	module load BCFtools
 	cmd="$(which bcftools) query -l ${output} > $(dirname ${output})/$(basename ${output} .bcf)_ID.list"
