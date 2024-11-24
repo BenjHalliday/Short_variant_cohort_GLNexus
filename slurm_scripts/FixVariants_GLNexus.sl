@@ -80,7 +80,7 @@ while getopts ":s:i:p:o:r:muvtxd:g:b:k:h" OPTION; do
 			fi
 			;;
 		b)
-			REGIONS="-r ${OPTARG}"
+			REGIONS="-R ${OPTARG}"
 			;;
         o)
 			OUTPUT=${OPTARG}
@@ -274,9 +274,9 @@ if [[ ${RECAL} == "yes" ]]; then
 		TMP_OUTPUT=${WKDIR}/${NAME}_Xtags.bcf
 		if [ ! -f ${OUTPUT}.done ]; then
 			scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_TAGS2
-			CMD="$(which bcftools) +fill-tags  ${INPUT}  --write-index=tbi -Oz -o ${OUTPUT} -- -t 'numhomalt=AC_Hom/2','numhomalt_XX=AC_Hom_XX/2','numhomalt_XY=AC_Hom_XY/2','numhet=AC_Het','numhet_XX=AC_Het_XX','numhet_XY=AC_Het_XY','numhemi=AC_Hemi','numhemi_XX=AC_Hemi_XX','numhemi_XY=AC_Hemi_XY'"
+			CMD="$(which bcftools) +fill-tags  ${INPUT} -Oz -o ${TMP_OUTPUT} -- -t 'numhomalt=AC_Hom/2','numhomalt_XX=AC_Hom_XX/2','numhomalt_XY=AC_Hom_XY/2','numhet=AC_Het','numhet_XX=AC_Het_XX','numhet_XY=AC_Het_XY','numhemi=AC_Hemi','numhemi_XX=AC_Hemi_XX','numhemi_XY=AC_Hemi_XY'"
 			# if there are no XY individuals in your cohort then you need to use this command - excludes the calculations for XY samples - otherwise it crashes because there is no AC_XY entry in the header 
-			#CMD="$(which bcftools) +fill-tags  ${INPUT}  --write-index=tbi -Oz -o ${OUTPUT} -- -t 'numhomalt=AC_Hom/2','numhomalt_XX=AC_Hom_XX/2','numhet=AC_Het','numhet_XX=AC_Het_XX','numhemi=AC_Hemi','numhemi_XX=AC_Hemi_XX'"
+			#CMD="$(which bcftools) +fill-tags  ${INPUT} -Oz -o ${TMP_OUTPUT} -- -t 'numhomalt=AC_Hom/2','numhomalt_XX=AC_Hom_XX/2','numhet=AC_Het','numhet_XX=AC_Het_XX','numhemi=AC_Hemi','numhemi_XX=AC_Hemi_XX'"
 			echo ${CMD}
 			eval ${CMD} || exit 1
 			touch ${TMP_OUTPUT}.done
@@ -284,5 +284,11 @@ if [[ ${RECAL} == "yes" ]]; then
 	fi
 fi
 mv ${TMP_OUTPUT} ${OUTPUT}
-mv ${TMP_OUTPUT}.tbi ${OUTPUT}.tbi
+if [ ! -f ${OUTPUT}.done ]; then
+	scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_Index
+	CMD="${which bcftools} index -t ${OUTPUT}"
+	echo ${CMD}
+	eval ${CMD} || exit 1
+	touch ${OUTPUT}.tbi.done
+fi
 exit 0

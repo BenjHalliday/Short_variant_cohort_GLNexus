@@ -2,7 +2,7 @@
 #GLNexus.sl
 
 #SBATCH --job-name	JointCall
-#SBATCH --time		96:00:00
+#SBATCH --time		4-00:00:00
 #SBATCH --mem		96G
 #SBATCH --cpus-per-task	28 # increase for larger numbers of samples - and perhaps memory as well (above 100 eg 24 or 48) - numbers less than 100 limit resource utilisation 
 #SBATCH --error		slurm/Jointcall-%j.out
