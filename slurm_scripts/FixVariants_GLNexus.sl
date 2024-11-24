@@ -272,23 +272,23 @@ if [[ ${RECAL} == "yes" ]]; then
 	# final step so final output as gz compressed vcf, with tbi index
 	if [[ ${EXTAGS} == "yes" ]]; then 
 		TMP_OUTPUT=${WKDIR}/${NAME}_Xtags.bcf
-		if [ ! -f ${OUTPUT}.done ]; then
+		if [ ! -f ${TMP_OUTPUT}.done ]; then
 			scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_TAGS2
-			CMD="$(which bcftools) +fill-tags  ${INPUT} -Oz -o ${TMP_OUTPUT} -- -t 'numhomalt=AC_Hom/2','numhomalt_XX=AC_Hom_XX/2','numhomalt_XY=AC_Hom_XY/2','numhet=AC_Het','numhet_XX=AC_Het_XX','numhet_XY=AC_Het_XY','numhemi=AC_Hemi','numhemi_XX=AC_Hemi_XX','numhemi_XY=AC_Hemi_XY'"
+			CMD="$(which bcftools) +fill-tags  ${INPUT} -Ou -o ${TMP_OUTPUT} -- -t 'numhomalt=AC_Hom/2','numhomalt_XX=AC_Hom_XX/2','numhomalt_XY=AC_Hom_XY/2','numhet=AC_Het','numhet_XX=AC_Het_XX','numhet_XY=AC_Het_XY','numhemi=AC_Hemi','numhemi_XX=AC_Hemi_XX','numhemi_XY=AC_Hemi_XY'"
 			# if there are no XY individuals in your cohort then you need to use this command - excludes the calculations for XY samples - otherwise it crashes because there is no AC_XY entry in the header 
 			#CMD="$(which bcftools) +fill-tags  ${INPUT} -Oz -o ${TMP_OUTPUT} -- -t 'numhomalt=AC_Hom/2','numhomalt_XX=AC_Hom_XX/2','numhet=AC_Het','numhet_XX=AC_Het_XX','numhemi=AC_Hemi','numhemi_XX=AC_Hemi_XX'"
 			echo ${CMD}
 			eval ${CMD} || exit 1
 			touch ${TMP_OUTPUT}.done
 		fi
+		INPUT=${TMP_OUTPUT}
 	fi
 fi
-mv ${TMP_OUTPUT} ${OUTPUT}
-if [ ! -f ${OUTPUT}.tbi.done ]; then
-	scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_Index
-	CMD="${which bcftools} index -t ${OUTPUT}"
+if [ ! -f ${OUTPUT}.done ]; then
+	scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_Final
+	CMD="$(which bcftools) view -Wtbi ${INPUT} -Oz -o ${OUTPUT}"
 	echo ${CMD}
 	eval ${CMD} || exit 1
-	touch ${OUTPUT}.tbi.done
+	touch ${OUTPUT}.done
 fi
 exit 0
