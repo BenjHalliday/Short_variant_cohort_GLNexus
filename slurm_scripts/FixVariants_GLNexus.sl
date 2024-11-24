@@ -284,7 +284,7 @@ if [[ ${RECAL} == "yes" ]]; then
 	fi
 fi
 mv ${TMP_OUTPUT} ${OUTPUT}
-if [ ! -f ${OUTPUT}.done ]; then
+if [ ! -f ${OUTPUT}.tbi.done ]; then
 	scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_Index
 	CMD="${which bcftools} index -t ${OUTPUT}"
 	echo ${CMD}
