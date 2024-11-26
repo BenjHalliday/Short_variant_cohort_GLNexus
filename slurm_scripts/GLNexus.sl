@@ -113,7 +113,7 @@ fi
 if [ ! -f $(dirname ${output})/$(basename ${output} .bcf)_ID.list.done ]; then
 	scontrol update jobid=${SLURM_JOB_ID} name=$(basename ${output} .bcf)_IDList
 	module purge
-	module load BCFtools
+	module load ${bcftools}
 	cmd="$(which bcftools) query -l ${output} > $(dirname ${output})/$(basename ${output} .bcf)_ID.list"
 	echo "${cmd}"
 	eval "${cmd}" || exit $?
