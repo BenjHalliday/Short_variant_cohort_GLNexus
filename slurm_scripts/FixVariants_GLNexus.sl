@@ -261,7 +261,7 @@ if [[ ${RECAL} == "yes" ]]; then
 	TMP_OUTPUT=${WKDIR}/${NAME}_Ftags.bcf
 	if [ ! -f ${TMP_OUTPUT}.done ]; then
 		scontrol update jobid=${SLURM_JOB_ID} name=Fix_${NAME}_TAGS
-		CMD="$(which bcftools) +fill-tags ${INPUT} -Oz -o ${TMP_OUTPUT} -- -S ${SAMPLE_FILE} -t AF,AN,AC,AC_Hom,AC_Het,AC_Hemi,TYPE,FORMAT/VAF"
+		CMD="$(which bcftools) +fill-tags ${INPUT} -Ou -o ${TMP_OUTPUT} -- -S ${SAMPLE_FILE} -t AF,AN,AC,AC_Hom,AC_Het,AC_Hemi,TYPE,FORMAT/VAF"
 		echo ${CMD}
 		eval ${CMD} || exit 1
 		touch ${TMP_OUTPUT}.done
