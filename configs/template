@@ -1,0 +1,26 @@
+export WORK_PATH=
+export ALIGN_DIR=
+export REFA=
+export PLOIDY_FILE=
+export BEDFILE=
+# MINDP and MINGQ set the thresholds for quality filtering of genotypes based on Depth and Genotype Quality score respectively. 
+export MINDP=0
+export MINGQ=10
+#see FixVariants_GLNexus.sl for options 
+export FIXOPTIONS="-m -v -u -t -x"
+# Required for David's song recommendation
+export SONGLIST=
+# required for Mendelian violations to fix the XPARs - hg38, GRCh38, GRCh37, hg19
+export ASSEMBLY=hg38
+# if Mendelan Violations to be done then enter a PED file
+export PED=
+# final location
+export COHORT_DIR=
+export NAME=
+#File containing sample ID and sex chromosomes for cohort (options XX,XY,XXY,XYY,X0). One per line in the format "3302 XX" (space separated). If individual ChromosomalSex files not avaliable
+export SAMPLE_FILE=
+# make this value "yes" if you don't wnat to fix the ploidy in haploid regions
+export NO_FIX_PLOIDY=
+#if you want to check that a share is mounted on the node at the start of the job you can use the mount script and specific storage share in the slurm script
+export mount_script=
+export storage_share=

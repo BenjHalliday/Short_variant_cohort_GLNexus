@@ -2,17 +2,28 @@
 #GLNexus.sl
 
 #SBATCH --job-name	JointCall
-#SBATCH --time		4-00:00:00
-#SBATCH --mem		96G
-#SBATCH --cpus-per-task	28 # increase for larger numbers of samples - and perhaps memory as well (above 100 eg 24 or 48) - numbers less than 100 limit resource utilisation 
+#SBATCH --time		1-00:00:00
+#SBATCH --mem		60G
+#SBATCH --cpus-per-task	6 # increase for larger numbers of samples - and perhaps memory as well (above 100 eg 24 or 48) - numbers less than 100 limit resource utilisation 
 #SBATCH --error		slurm/Jointcall-%j.out
 #SBATCH --output	slurm/Jointcall-%j.out
 
 (echo "$(date) on $(hostname)" 1>&2)
 (echo $0 $* 1>&2)
+
+#make sure the HCS is mounted on the node
+if [ ! -z ${mount_script} ] && [ ! -z ${storage_share} ]; then
+	${mount_script} ${storage_share}
+fi
+
+if [ -f ${script_dir}/module_specifications.sh ]; then
+	source ${script_dir}/module_specifications.sh
+else
+	echo -e "Could not find file ${script_dir}/module_specifications.sh. Quitting.... "
+	exit 1
+fi
+
 set -o pipefail
-#REFA=/resource/bundles/hg38/GCA_000001405.15_GRCh38/GCA_000001405.15_GRCh38_no_alt_plus_hs38d1_analysis_set.fna
-#bedfile=/resource/bundles/hg38/GCA_000001405.15_GRCh38/GCA_000001405.15_GRCh38_no_alt_analysis_set.fna.bed
 function usage () {
 echo -e "\
 \nThis script is designed for aggregating variant calls from multiple individual gvcf files.
@@ -26,9 +37,10 @@ Required:
                $bedfile
 -r [FILE]      Reference fasta file. If not provided the default file will be used:
                ${REFA}
+-k             Config file. If specified, any options in this config file will supercede other specified options.              
 "
 }
-while getopts "i:b:r:o:h" OPTION; do
+while getopts "i:b:r:o:k:h" OPTION; do
 	case $OPTION in
     	i)
         	if [ ! -e ${OPTARG} ]; then
@@ -55,6 +67,13 @@ while getopts "i:b:r:o:h" OPTION; do
         o)
         	output=${OPTARG}
         	;;
+		k)
+			if [ ! -f ${OPTARG} ]; then
+				(echo "FAIL: Config file $OPTARG does not exist!" 1>&2)
+			else
+				source ${OPTARG}
+			fi
+			;;
         h)
             usage
             exit 0
@@ -67,10 +86,6 @@ while getopts "i:b:r:o:h" OPTION; do
     esac
 done
 # get the module names and versions from a module_specifications file
-# if in same directory as the pipeline script then look for that first, otherwise can export from the pipeline script (that probably sources a config file)
-if [ -f $EXEDIR/module_specifications.sh ]; then
-	source $EXEDIR/module_specifications.sh
-fi
 if [ -z ${output} ]; then
 	(echo "FAIL: No out file name was specified!" 1>&2)
 	exit 1
@@ -88,7 +103,7 @@ fi
 mkdir -p $(dirname ${output})
 
 if [ ! -f ${output}.done ]; then
-	scontrol update jobid=${SLURM_JOB_ID} name=$(basename ${output} .bcf)_GLNexus
+	scontrol update jobid=${SLURM_JOB_ID} name=${set}_$(basename ${output} .bcf)_GLNexus
 # need to clear out any partially completed database if previous attempt did not finish
 	if [ -d $(dirname ${output})/GLnexus.DB ]; then
 		rm -r $(dirname ${output})/GLnexus.DB
@@ -96,13 +111,14 @@ if [ ! -f ${output}.done ]; then
 	module purge
 	module load ${glnexus}
 	ulimit -Sn 65536
-	cmd="$(which glnexus_cli) --config DeepVariantWGS --list $gvcflist --bed $bedfile --dir $(dirname ${output})/GLnexus.DB --trim-uncalled-alleles --mem-gbytes $(($SLURM_MEM_PER_NODE / 1024)) --threads $(nproc) > $output"
+	# Sam: Use DeepVariantsWGS if SOURCECONFIG isn't set.
+	cmd="$(which glnexus_cli) --config ${SOURCECONFIG:-DeepVariantWGS} --list $gvcflist --bed $bedfile --dir $(dirname ${output})/GLnexus.DB --trim-uncalled-alleles --mem-gbytes $(($SLURM_MEM_PER_NODE / 1024)) --threads $(nproc) > $output"
 	echo "${cmd}"
 	eval "${cmd}" || exit $?
 	touch ${output}.done
 fi
 if [ ! -f ${output}.csi.done ]; then
-	scontrol update jobid=${SLURM_JOB_ID} name=$(basename ${output} .bcf)_Index
+	scontrol update jobid=${SLURM_JOB_ID} name=${set}_$(basename ${output} .bcf)_Index
 	module purge
 	module load ${bcftools}
 	cmd="$(which bcftools) index ${output}"
@@ -111,7 +127,7 @@ if [ ! -f ${output}.csi.done ]; then
 	touch ${output}.csi.done
 fi
 if [ ! -f $(dirname ${output})/$(basename ${output} .bcf)_ID.list.done ]; then
-	scontrol update jobid=${SLURM_JOB_ID} name=$(basename ${output} .bcf)_IDList
+	scontrol update jobid=${SLURM_JOB_ID} name=${set}_$(basename ${output} .bcf)_IDList
 	module purge
 	module load ${bcftools}
 	cmd="$(which bcftools) query -l ${output} > $(dirname ${output})/$(basename ${output} .bcf)_ID.list"
